@@ -68,6 +68,10 @@ jobs:
             --prune-depth=3 \
             repo
 
+      - name: Generate web catalog from AppStream metadata
+        run: |
+          python3 scripts/generate_catalog.py --repo repo --out site
+
       - name: Sync repo to R2 (objects first, then summary, then prune)
         run: |
           rclone copy ./repo "r2:${BUCKET}/repo" --exclude "summary*"
@@ -75,3 +79,7 @@ jobs:
           rclone sync ./repo "r2:${BUCKET}/repo"
           rclone copyto ranjandas.flatpakrepo "r2:${BUCKET}/ranjandas.flatpakrepo"
           rclone copyto index.html "r2:${BUCKET}/index.html" --header-upload "Content-Type: text/html; charset=utf-8"
+          rclone copyto site/apps.json "r2:${BUCKET}/apps.json" --header-upload "Content-Type: application/json; charset=utf-8"
+          if [ -d site/icons ]; then
+            rclone sync site/icons "r2:${BUCKET}/icons"
+          fi
