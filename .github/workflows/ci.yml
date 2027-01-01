@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Smoke test catalog generator
+        run: |
+          python3 -m py_compile scripts/generate_catalog.py
+          python3 - <<'PY'
+          import gzip
+          import json
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          xml = """<?xml version="1.0" encoding="UTF-8"?>
+          <components version="0.14" origin="ranjandas">
+            <component type="desktop-application">
+              <id>io.github.ranjandas.Offload</id>
+              <name>Offload</name>
+              <summary>Import photos and videos from cameras and SD cards</summary>
+              <project_license>GPL-3.0-or-later</project_license>
+              <categories><category>Photography</category></categories>
+              <developer id="io.github.ranjandas"><name>Ranjandas</name></developer>
+              <description><p>Minimalist GNOME HIG camera importer.</p></description>
+              <url type="homepage">https://github.com/Ranjandas/offload</url>
+              <url type="bugtracker">https://github.com/Ranjandas/offload/issues</url>
+              <icon type="cached" width="128" height="128">io.github.ranjandas.Offload.png</icon>
+              <releases>
+                <release version="0.1.0" date="2026-12-31">
+                  <description><ul><li>Initial release</li></ul></description>
+                </release>
+              </releases>
+            </component>
+          </components>
+          """
+
+          with tempfile.TemporaryDirectory() as tmp:
+              repo = Path(tmp) / "repo"
+              arch_dir = repo / "appstream" / "x86_64"
+              icons_dir = arch_dir / "icons" / "128x128"
+              icons_dir.mkdir(parents=True)
+              (arch_dir / "appstream.xml.gz").write_bytes(gzip.compress(xml.encode("utf-8")))
+              (icons_dir / "io.github.ranjandas.Offload.png").write_bytes(b"png")
+
+              out = Path(tmp) / "site"
+              subprocess.run(
+                  ["python3", "scripts/generate_catalog.py", "--repo", str(repo), "--out", str(out)],
+                  check=True,
+              )
+              data = json.loads((out / "apps.json").read_text(encoding="utf-8"))
+              assert len(data["apps"]) == 1, data
+              app = data["apps"][0]
+              assert app["id"] == "io.github.ranjandas.Offload"
+              assert app["version"] == "0.1.0"
+              assert app["category"] == "Photography"
+              assert app["icon"] == "icons/io.github.ranjandas.Offload.png"
+              assert (out / app["icon"]).is_file()
+              assert app["releaseNotes"] == ["Initial release"]
+          print("Catalog generator smoke test passed.")
+          PY
+
+      - name: Check landing page defaults
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          assert 'data-theme="light"' in html, "Light theme must be default"
+          assert 'Dogfooded regularly' in html, "Expected updated disclosure copy"
+          assert 'fetch("./apps.json"' in html, "Expected dynamic catalog fetch"
+          assert '8FFC3712598D0967' in html, "Expected GPG key ID"
+          print("Landing page checks passed.")
+          PY
