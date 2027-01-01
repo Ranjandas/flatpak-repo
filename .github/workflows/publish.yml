@@ -47,6 +47,7 @@ jobs:
           if [ ! -f repo/config ]; then
             ostree init --mode=archive-z2 --repo=repo
           fi
+          mkdir -p repo/objects repo/refs/heads repo/refs/remotes repo/tmp
 
       - name: Import .flatpak bundle (if provided)
         env:

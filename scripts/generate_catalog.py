@@ -7,7 +7,9 @@ import argparse
 import gzip
 import json
 import shutil
+import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
@@ -120,14 +122,62 @@ def load_appstream_xml(arch_dir: Path) -> ET.Element | None:
     return None
 
 
-def generate_catalog(repo_dir: Path, out_dir: Path) -> dict:
+def iter_appstream_sources(repo_dir: Path, tmp_root: Path) -> list[tuple[str, Path]]:
+    """Return (arch, dir) pairs from extracted repo/appstream/ or OSTree branches."""
+    sources: list[tuple[str, Path]] = []
     appstream_root = repo_dir / "appstream"
+    if appstream_root.is_dir():
+        for arch_dir in sorted(p for p in appstream_root.iterdir() if p.is_dir()):
+            sources.append((arch_dir.name, arch_dir))
+        if sources:
+            return sources
+
+    if not (repo_dir / "config").is_file() or shutil.which("ostree") is None:
+        return sources
+
+    try:
+        res = subprocess.run(
+            ["ostree", "refs", f"--repo={repo_dir}"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        print(f"warning: failed to list OSTree refs: {exc}", file=sys.stderr)
+        return sources
+
+    refs_by_arch: dict[str, str] = {}
+    for line in res.stdout.splitlines():
+        ref = line.strip()
+        if ref.startswith("appstream2/"):
+            arch = ref.split("/", 1)[1]
+            refs_by_arch[arch] = ref  # prefer appstream2
+        elif ref.startswith("appstream/"):
+            arch = ref.split("/", 1)[1]
+            refs_by_arch.setdefault(arch, ref)
+
+    for arch in sorted(refs_by_arch):
+        ref = refs_by_arch[arch]
+        dest = tmp_root / arch
+        try:
+            subprocess.run(
+                ["ostree", "checkout", f"--repo={repo_dir}", "--user-mode", ref, str(dest)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            sources.append((arch, dest))
+        except subprocess.CalledProcessError as exc:
+            print(f"warning: failed to checkout {ref}: {exc}", file=sys.stderr)
+    return sources
+
+
+def generate_catalog(repo_dir: Path, out_dir: Path) -> dict:
     out_icons_dir = out_dir / "icons"
     apps_by_id: dict[str, dict] = {}
 
-    if appstream_root.is_dir():
-        for arch_dir in sorted(p for p in appstream_root.iterdir() if p.is_dir()):
-            arch = arch_dir.name
+    with tempfile.TemporaryDirectory(prefix="flatpak-appstream-") as tmp:
+        for arch, arch_dir in iter_appstream_sources(repo_dir, Path(tmp)):
             root = load_appstream_xml(arch_dir)
             if root is None:
                 continue
