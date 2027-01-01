@@ -273,7 +273,7 @@
     }
 
     /* Main */
-    main { padding: 48px 0 80px; }
+    main { padding: 68px 0 80px; }
 
     /* Hero */
     .hero {
@@ -1402,7 +1402,9 @@
 
       gridEl.innerHTML = filtered.length
         ? cards + slot
-        : `<div class="slot-card" style="grid-column:1/-1;">No apps match <strong>"${esc(query)}"</strong>.</div>`;
+        : q
+          ? `<div class="slot-card" style="grid-column:1/-1;">No apps match <strong>"${esc(query)}"</strong>.</div>`
+          : `<div class="slot-card" style="grid-column:1/-1;"><strong>No apps published yet</strong><span>Packages dispatched to this repository will appear here automatically from AppStream metadata.</span></div>`;
 
       gridEl.querySelectorAll(".app-card").forEach(card => {
         card.addEventListener("pointermove", e => {
