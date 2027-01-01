@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ranjandas Flatpak Repository</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 680px;
+      margin: 4rem auto;
+      padding: 0 1.25rem;
+      line-height: 1.6;
+      color: #1f2328;
+      background: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { color: #e6edf3; background: #0d1117; }
+      pre { background: #161b22; border-color: #30363d; }
+      a { color: #58a6ff; }
+    }
+    pre {
+      background: #f6f8fa;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <h1>Ranjandas Flatpak Repository</h1>
+  <p>Self-hosted Flatpak repository signed with GPG (<code>8FFC3712598D0967</code>).</p>
+
+  <h2>Add the remote</h2>
+  <pre><code>flatpak remote-add --if-not-exists ranjandas https://flatpak.ranjandas.me/ranjandas.flatpakrepo</code></pre>
+
+  <h2>Install Offload</h2>
+  <pre><code>flatpak install ranjandas io.github.ranjandas.Offload</code></pre>
+
+  <p>Source &amp; publish workflow: <a href="https://github.com/Ranjandas/flatpak-repo">github.com/Ranjandas/flatpak-repo</a></p>
+</body>
+</html>

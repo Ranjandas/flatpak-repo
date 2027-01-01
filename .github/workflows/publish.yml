@@ -1,0 +1,77 @@
+name: Publish Flatpak
+
+on:
+  repository_dispatch:
+    types: [publish-flatpak]
+  workflow_dispatch:
+    inputs:
+      bundle_url:
+        description: "Direct URL to a .flatpak bundle to import (leave empty to sync metadata only)"
+        required: false
+        type: string
+
+concurrency:
+  group: flatpak-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+      BUCKET: ${{ secrets.R2_BUCKET }}
+      GPG_KEY_ID: ${{ secrets.FLATPAK_GPG_KEY_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Flatpak, OSTree, and rclone
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree rclone ca-certificates curl
+
+      - name: Import GPG signing key
+        run: |
+          printf '%s' "${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}" | base64 -d | gpg --batch --import
+
+      - name: Pull existing OSTree repo from R2
+        run: |
+          mkdir -p repo
+          rclone copy "r2:${BUCKET}/repo" ./repo
+          if [ ! -f repo/config ]; then
+            ostree init --mode=archive-z2 --repo=repo
+          fi
+
+      - name: Import .flatpak bundle (if provided)
+        env:
+          BUNDLE_URL: ${{ github.event.client_payload.bundle_url || inputs.bundle_url }}
+        run: |
+          if [ -n "$BUNDLE_URL" ]; then
+            curl -fL "$BUNDLE_URL" -o app.flatpak
+            flatpak build-import-bundle --gpg-sign="$GPG_KEY_ID" repo app.flatpak
+          else
+            echo "No bundle_url provided; refreshing repo metadata only."
+          fi
+
+      - name: Update repo metadata and static deltas
+        run: |
+          flatpak build-update-repo \
+            --gpg-sign="$GPG_KEY_ID" \
+            --generate-static-deltas \
+            --prune \
+            --prune-depth=3 \
+            repo
+
+      - name: Sync repo to R2 (objects first, then summary, then prune)
+        run: |
+          rclone copy ./repo "r2:${BUCKET}/repo" --exclude "summary*"
+          rclone copy ./repo "r2:${BUCKET}/repo" --include "summary*"
+          rclone sync ./repo "r2:${BUCKET}/repo"
+          rclone copyto ranjandas.flatpakrepo "r2:${BUCKET}/ranjandas.flatpakrepo"
+          rclone copyto index.html "r2:${BUCKET}/index.html" --header-upload "Content-Type: text/html; charset=utf-8"

@@ -1,0 +1,7 @@
+[Flatpak Repo]
+Title=Ranjandas
+Url=https://flatpak.ranjandas.me/repo/
+Homepage=https://flatpak.ranjandas.me
+Comment=Personal Flatpak repository for apps by Ranjandas
+Description=Self-hosted Flatpak packages signed and published via Cloudflare R2
+GPGKey=mDMEazcHFRYJKwYBBAHaRw8BAQdAs0/JjGgXnlywSSJSz+s2DHDNun+UgwAcPEVdj+VFLHi0LVJhbmphbmRhcyBGbGF0cGFrIFJlcG8gPGZsYXRwYWtAcmFuamFuZGFzLm1lPoiQBBMWCgA4FiEE6ffzBKokhSd6i2sjj/w3ElmNCWcFAms3BxUCGyMFCwkIBwIGFQoJCAsCBBYCAwECHgECF4AACgkQj/w3ElmNCWfrjgEAu/4vhlrBbvJ2Bzj5D+sVGu1vbc5CcbeFOErxzKzjmQIA/2Bt4STI7vRELIOYDmpr2bSUJzvguA/bs5bZcMjEZWwL
